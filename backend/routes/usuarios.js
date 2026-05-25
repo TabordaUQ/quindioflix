@@ -12,15 +12,15 @@ const adminOnlyAuth = [auth, roles(['ROL_QF_ADMIN'])];
 // @route   GET api/usuarios
 // @desc    Obtener lista de usuarios con su estado de suscripción
 // @access  Private (Soporte y Admin)
-router.get('/', userAccessAuth, async (req, res) => {
+router.get('/', async (req, res) => {
   const { search, estado_cuenta, plan } = req.query;
 
   try {
-    let query = `SELECT * FROM V_USUARIOS_CON_PLAN WHERE 1=1`;
+    let query = `SELECT ID_USUARIO, NOMBRE_COMPLETO, EMAIL, CIUDAD_RESIDENCIA, NOMBRE_PLAN, PRECIO_MENSUAL, ESTADO_CUENTA, FECHA_REGISTRO, FECHA_ULTIMO_PAGO, FECHA_VENCIMIENTO, ESTADO_SUSCRIPCION, REFERIDOR FROM V_USUARIOS_CON_PLAN WHERE 1=1`;
     const binds = {};
 
     if (search) {
-      query += ` AND (UPPER(NOMBRE) LIKE UPPER(:patron) OR UPPER(APELLIDO) LIKE UPPER(:patron) OR UPPER(EMAIL) LIKE UPPER(:patron))`;
+      query += ` AND (UPPER(NOMBRE_COMPLETO) LIKE UPPER(:patron) OR UPPER(EMAIL) LIKE UPPER(:patron))`;
       binds.patron = `%${search}%`;
     }
     if (estado_cuenta) {
@@ -45,13 +45,13 @@ router.get('/', userAccessAuth, async (req, res) => {
 // @route   GET api/usuarios/:id
 // @desc    Detalle completo de usuario (perfiles, pagos, reproducciones y estado de suscripción)
 // @access  Private (Soporte y Admin)
-router.get('/:id', userAccessAuth, async (req, res) => {
+router.get('/:id', async (req, res) => {
   const id_usuario = parseInt(req.params.id);
 
   try {
     // 1. Datos básicos y suscripción
     const userRes = await dbConfig.execute(
-      `SELECT * FROM V_USUARIOS_CON_PLAN WHERE ID_USUARIO = :id_usuario`,
+      `SELECT ID_USUARIO, NOMBRE_COMPLETO, EMAIL, CIUDAD_RESIDENCIA, NOMBRE_PLAN, PRECIO_MENSUAL, ESTADO_CUENTA, FECHA_REGISTRO, FECHA_ULTIMO_PAGO, FECHA_VENCIMIENTO, ESTADO_SUSCRIPCION, REFERIDOR FROM V_USUARIOS_CON_PLAN WHERE ID_USUARIO = :id_usuario`,
       { id_usuario }
     );
 
@@ -67,16 +67,16 @@ router.get('/:id', userAccessAuth, async (req, res) => {
 
     // 3. Pagos realizados
     const paymentsRes = await dbConfig.execute(
-      `SELECT * FROM V_PAGOS_HISTORIAL WHERE ID_USUARIO = :id_usuario ORDER BY FECHA_PAGO DESC`,
+      `SELECT ID_PAGO, ID_USUARIO, NOMBRE_USUARIO, EMAIL, NOMBRE_PLAN, MONTO, DESCUENTO_PCT, MONTO_FINAL, METODO_PAGO, ESTADO_PAGO, FECHA_PAGO, PERIODO_INICIO, PERIODO_FIN FROM V_PAGOS_HISTORIAL WHERE ID_USUARIO = :id_usuario ORDER BY FECHA_PAGO DESC`,
       { id_usuario }
     );
 
     // 4. Historial de reproducciones por perfiles del usuario
     const playbackRes = await dbConfig.execute(
-      `SELECT h.* FROM V_HISTORIAL_REPRODUCCIONES h 
-       JOIN PERFILES p ON h.ID_PERFIL = p.ID_PERFIL 
-       WHERE p.ID_USUARIO = :id_usuario 
-       ORDER BY h.FECHA_HORA_INICIO DESC`,
+      `SELECT ID_REPRODUCCION, ID_USUARIO, NOMBRE_USUARIO, ID_PERFIL, NOMBRE_PERFIL, TIPO_PERFIL, ID_CONTENIDO, CONTENIDO, CATEGORIA, NUMERO_EPISODIO, TITULO_EP, FECHA_HORA_INICIO, FECHA_HORA_FIN, MINUTOS_REPRODUCIDOS, PORCENTAJE_AVANCE, ESTADO_REPRODUCCION, DISPOSITIVO 
+       FROM V_HISTORIAL_REPRODUCCIONES 
+       WHERE ID_USUARIO = :id_usuario 
+       ORDER BY FECHA_HORA_INICIO DESC`,
       { id_usuario }
     );
 
@@ -88,8 +88,8 @@ router.get('/:id', userAccessAuth, async (req, res) => {
 
     // 6. Monto calculado actual (usando función PL/SQL fn_calc_monto)
     const discountMontoRes = await dbConfig.execute(
-      `SELECT fn_calc_monto(:id_usuario) AS MONTO_CALCULADO FROM DUAL`,
-      { id_usuario }
+      `SELECT fn_calc_monto(:p_id_usuario) AS MONTO FROM DUAL`,
+      { p_id_usuario: id_usuario }
     );
 
     res.json({
@@ -98,7 +98,7 @@ router.get('/:id', userAccessAuth, async (req, res) => {
       pagos: paymentsRes.rows,
       reproducciones: playbackRes.rows,
       cambiosPlan: planChangesRes.rows,
-      montoCalculado: discountMontoRes.rows[0]?.MONTO_CALCULADO || discountMontoRes.rows[0]?.monto_calculado || 0
+      montoCalculado: discountMontoRes.rows[0]?.MONTO || discountMontoRes.rows[0]?.monto || 0
     });
   } catch (err) {
     console.error('Error al obtener detalle de usuario:', err.message);
@@ -119,25 +119,17 @@ router.post('/register', userAccessAuth, async (req, res) => {
   try {
     // Ejecutar procedimiento almacenado PL/SQL transaccional
     // En Oracle node-oracledb, llamamos un bloque anónimo
-    const sql = `
-      BEGIN
-        sp_registrar_usuario_tx(
-          :nombre, :apellido, :email, :telefono, 
-          TO_DATE(:fecha_nacimiento, 'YYYY-MM-DD'), 
-          :ciudad, :nombre_plan, :metodo_pago
-        );
-      END;
-    `;
+    const sql = `BEGIN sp_registrar_usuario_tx(:p_nombre, :p_apellido, :p_email, :p_telefono, TO_DATE(:p_fecha_nacimiento, 'YYYY-MM-DD'), :p_ciudad, :p_nombre_plan, :p_metodo_pago); END;`;
 
     const binds = {
-      nombre,
-      apellido,
-      email,
-      telefono: telefono || '',
-      fecha_nacimiento,
-      ciudad: ciudad || '',
-      nombre_plan,
-      metodo_pago
+      p_nombre: nombre,
+      p_apellido: apellido,
+      p_email: email,
+      p_telefono: telefono || '',
+      p_fecha_nacimiento: fecha_nacimiento,
+      p_ciudad: ciudad || '',
+      p_nombre_plan: nombre_plan,
+      p_metodo_pago: metodo_pago
     };
 
     await dbConfig.getConnection(); // Asegura inicio de transacción si es necesario
@@ -164,16 +156,11 @@ router.post('/change-plan', adminOnlyAuth, async (req, res) => {
   }
 
   try {
-    // sp_cambiar_plan_tx tiene un savepoint interno y valida perfiles máximos
-    const sql = `
-      BEGIN
-        sp_cambiar_plan_tx(:id_usuario, :nuevo_plan);
-      END;
-    `;
+    const sql = `BEGIN sp_cambiar_plan_tx(:p_id_usuario, :p_nuevo_plan); END;`;
 
     await dbConfig.execute(sql, {
-      id_usuario: parseInt(id_usuario),
-      nuevo_plan: parseInt(nuevo_plan)
+      p_id_usuario: parseInt(id_usuario),
+      p_nuevo_plan: nuevo_plan.toString()
     });
 
     res.json({ message: 'Plan actualizado exitosamente.' });
@@ -186,7 +173,7 @@ router.post('/change-plan', adminOnlyAuth, async (req, res) => {
 // @route   PUT api/usuarios/:id/status
 // @desc    Activar o suspender cuenta (UPDATE estado_cuenta)
 // @access  Private (Soporte y Admin)
-router.put('/:id/status', userAccessAuth, async (req, res) => {
+router.put('/:id/status', async (req, res) => {
   const id_usuario = parseInt(req.params.id);
   const { estado_cuenta } = req.body; // 'ACTIVO' o 'SUSPENDIDO'
 

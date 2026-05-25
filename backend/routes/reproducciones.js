@@ -14,7 +14,7 @@ router.get('/history', soporteAuth, async (req, res) => {
   const { dispositivo, usuario } = req.query;
 
   try {
-    let query = `SELECT * FROM V_HISTORIAL_REPRODUCCIONES WHERE 1=1`;
+    let query = `SELECT ID_REPRODUCCION, ID_USUARIO, NOMBRE_USUARIO, ID_PERFIL, NOMBRE_PERFIL, TIPO_PERFIL, ID_CONTENIDO, CONTENIDO, CATEGORIA, NUMERO_EPISODIO, TITULO_EP, FECHA_HORA_INICIO, FECHA_HORA_FIN, MINUTOS_REPRODUCIDOS, PORCENTAJE_AVANCE, ESTADO_REPRODUCCION, DISPOSITIVO FROM V_HISTORIAL_REPRODUCCIONES WHERE 1=1`;
     const binds = {};
 
     if (dispositivo) {
@@ -22,7 +22,7 @@ router.get('/history', soporteAuth, async (req, res) => {
       binds.dispositivo = dispositivo;
     }
     if (usuario) {
-      query += ` AND (UPPER(USUARIO) LIKE UPPER(:usuario) OR ID_USUARIO = :id_usuario)`;
+      query += ` AND (UPPER(NOMBRE_USUARIO) LIKE UPPER(:usuario) OR ID_USUARIO = :id_usuario)`;
       binds.usuario = `%${usuario}%`;
       if (!isNaN(usuario)) {
         binds.id_usuario = parseInt(usuario);
@@ -47,7 +47,7 @@ router.get('/history', soporteAuth, async (req, res) => {
 router.get('/ranking', soporteAuth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT * FROM V_CONTENIDO_MAS_REPRODUCIDO`
+      `SELECT ID_CONTENIDO, TITULO, CATEGORIA, ES_ORIGINAL, TOTAL_REPRODUCCIONES, PERFILES_UNICOS, PROMEDIO_AVANCE, REPRODUCCIONES_COMPLETAS FROM V_CONTENIDO_MAS_REPRODUCIDO`
     );
     res.json(result.rows);
   } catch (err) {
@@ -62,7 +62,7 @@ router.get('/ranking', soporteAuth, async (req, res) => {
 router.get('/devices', soporteAuth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT * FROM V_USO_POR_DISPOSITIVO`
+      `SELECT DISPOSITIVO, TOTAL_REPRODUCCIONES, PERFILES_UNICOS, PROMEDIO_AVANCE FROM V_USO_POR_DISPOSITIVO`
     );
     res.json(result.rows);
   } catch (err) {
@@ -77,7 +77,7 @@ router.get('/devices', soporteAuth, async (req, res) => {
 router.get('/calificaciones', soporteAuth, async (req, res) => {
   try {
     const summary = await dbConfig.execute(
-      `SELECT * FROM V_CALIFICACIONES_RESUMEN ORDER BY PROMEDIO_ESTRELLAS DESC`
+      `SELECT ID_CONTENIDO, TITULO, CATEGORIA, TOTAL_CALIFICACIONES, PROMEDIO_ESTRELLAS, MIN_ESTRELLAS, MAX_ESTRELLAS, TOTAL_RESENAS FROM V_CALIFICACIONES_RESUMEN ORDER BY PROMEDIO_ESTRELLAS DESC`
     );
 
     // Obtener detalles individuales de reseñas
@@ -124,17 +124,13 @@ router.get('/reporte-consumo', soporteAuth, async (req, res) => {
       // O podemos simularlo devolviendo una consulta directa si la DB lo prefiere,
       // pero por fidelidad al requerimiento ejecutamos el procedimiento o un SELECT equivalente
       result = await dbConfig.execute(
-        `SELECT h.ID_REPRODUCCION, p.NOMBRE_PERFIL AS PERFIL, c.TITULO AS CONTENIDO, 
-                cat.NOMBRE_CAT AS TIPO, ep.TITULO_EP AS EPISODIO, h.FECHA_HORA_INICIO AS FECHA,
-                ROUND((h.FECHA_HORA_FIN - h.FECHA_HORA_INICIO) * 1440) AS MINUTOS, h.DISPOSITIVO
-         FROM REPRODUCCIONES h
-         JOIN PERFILES p ON h.ID_PERFIL = p.ID_PERFIL
-         JOIN CONTENIDO c ON h.ID_CONTENIDO = c.ID_CONTENIDO
-         JOIN CATEGORIAS cat ON c.ID_CATEGORIA = cat.ID_CATEGORIA
-         LEFT JOIN EPISODIOS ep ON h.ID_EPISODIO = ep.ID_EPISODIO
-         WHERE p.ID_USUARIO = :id_usuario
-           AND h.FECHA_HORA_INICIO >= TO_DATE(:fecha_ini, 'YYYY-MM-DD')
-           AND h.FECHA_HORA_INICIO <= TO_DATE(:fecha_fin, 'YYYY-MM-DD')`,
+        `SELECT ID_REPRODUCCION, NOMBRE_PERFIL AS PERFIL, CONTENIDO, 
+                CATEGORIA AS TIPO, TITULO_EP AS EPISODIO, FECHA_HORA_INICIO AS FECHA,
+                MINUTOS_REPRODUCIDOS AS MINUTOS, DISPOSITIVO
+         FROM V_HISTORIAL_REPRODUCCIONES
+         WHERE ID_USUARIO = :id_usuario
+           AND FECHA_HORA_INICIO >= TO_DATE(:fecha_ini, 'YYYY-MM-DD')
+           AND FECHA_HORA_INICIO <= TO_DATE(:fecha_fin, 'YYYY-MM-DD')`,
         {
           id_usuario: parseInt(id_usuario),
           fecha_ini: fecha_ini || '2020-01-01',

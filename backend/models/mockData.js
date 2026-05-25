@@ -264,11 +264,17 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
         estadoSuscripcion = 'ACTIVO';
       }
 
+      const plan = db.PLANES.find(p => p.ID_PLAN === u.ID_PLAN);
+
       return {
         ID_USUARIO: u.ID_USUARIO,
-        NOMBRE: u.NOMBRE,
-        APELLIDO: u.APELLIDO,
+        NOMBRE_COMPLETO: `${u.NOMBRE} ${u.APELLIDO}`,
         EMAIL: u.EMAIL,
+        ID_PLAN: u.ID_PLAN,
+        NOMBRE_PLAN: plan ? plan.NOMBRE_PLAN : '',
+        PRECIO_MENSUAL: plan ? plan.PRECIO_MENSUAL : 0,
+        ESTADO_CUENTA: u.ESTADO_CUENTA,
+        FECHA_REGISTRO: u.FECHA_REGISTRO,
         FECHA_ULTIMO_PAGO: ultimoPago,
         FECHA_VENCIMIENTO: fechaVencimiento,
         ESTADO_SUSCRIPCION: estadoSuscripcion
@@ -290,16 +296,12 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
         TITULO: c.TITULO,
         ANIO_LANZAMIENTO: c.ANIO_LANZAMIENTO,
         DURACION_MINUTOS: c.DURACION_MINUTOS,
-        SINOPSIS: c.SINOPSIS,
         CLASIFICACION_EDAD: c.CLASIFICACION_EDAD,
         FECHA_AGREGADO: c.FECHA_AGREGADO,
         ES_ORIGINAL: c.ES_ORIGINAL,
-        ID_CATEGORIA: c.ID_CATEGORIA,
-        NOMBRE_CAT: cat ? cat.NOMBRE_CAT : '',
-        ID_EMPLEADO_RESP: c.ID_EMPLEADO_RESP,
+        CATEGORIA: cat ? cat.NOMBRE_CAT : '',
         RESPONSABLE: emp ? `${emp.NOMBRE} ${emp.APELLIDO}` : '',
-        GENEROS: genNombres,
-        POPULARIDAD: c.POPULARIDAD
+        GENEROS: genNombres
       };
     });
     
@@ -338,11 +340,19 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
     const data = db.CONTENIDO.map(c => {
       const califs = db.CALIFICACIONES.filter(cal => cal.ID_CONTENIDO === c.ID_CONTENIDO);
       const avg = califs.length > 0 ? califs.reduce((sum, cal) => sum + cal.ESTRELLAS, 0) / califs.length : 0;
+      const min = califs.length > 0 ? Math.min(...califs.map(cal => cal.ESTRELLAS)) : 0;
+      const max = califs.length > 0 ? Math.max(...califs.map(cal => cal.ESTRELLAS)) : 0;
+      const resenas = califs.filter(cal => cal.RESENA).length;
+      const cat = db.CATEGORIAS.find(cat => cat.ID_CATEGORIA === c.ID_CATEGORIA);
       return {
         ID_CONTENIDO: c.ID_CONTENIDO,
         TITULO: c.TITULO,
+        CATEGORIA: cat ? cat.NOMBRE_CAT : '',
+        TOTAL_CALIFICACIONES: califs.length,
         PROMEDIO_ESTRELLAS: Math.round(avg * 10) / 10,
-        TOTAL_CALIFICACIONES: califs.length
+        MIN_ESTRELLAS: min,
+        MAX_ESTRELLAS: max,
+        TOTAL_RESENAS: resenas
       };
     });
     return { rows: data };
@@ -355,15 +365,16 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
       const cont = temp ? db.CONTENIDO.find(c => c.ID_CONTENIDO === temp.ID_CONTENIDO) : null;
       return {
         ID_CONTENIDO: cont ? cont.ID_CONTENIDO : null,
-        TITULO: cont ? cont.TITULO : '',
+        SERIE: cont ? cont.TITULO : '',
+        CLASIFICACION_EDAD: cont ? cont.CLASIFICACION_EDAD : '',
         ID_TEMPORADA: temp ? temp.ID_TEMPORADA : null,
         NUMERO_TEMP: temp ? temp.NUMERO_TEMP : null,
         TITULO_TEMP: temp ? temp.TITULO_TEMP : '',
+        ANIO_ESTRENO: temp ? temp.ANIO_ESTRENO : null,
         ID_EPISODIO: ep.ID_EPISODIO,
         NUMERO_EPISODIO: ep.NUMERO_EPISODIO,
         TITULO_EP: ep.TITULO_EP,
-        DURACION_MINUTOS: ep.DURACION_MINUTOS,
-        SINOPSIS_EP: ep.SINOPSIS_EP
+        DURACION_EP_MIN: ep.DURACION_MINUTOS
       };
     });
     return { rows: data };
@@ -376,13 +387,14 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
       const totalDuracion = eps.reduce((sum, ep) => sum + ep.DURACION_MINUTOS, 0);
       const cont = db.CONTENIDO.find(c => c.ID_CONTENIDO === t.ID_CONTENIDO);
       return {
-        ID_TEMPORADA: t.ID_TEMPORADA,
         ID_CONTENIDO: t.ID_CONTENIDO,
-        TITULO: cont ? cont.TITULO : '',
+        SERIE: cont ? cont.TITULO : '',
+        ID_TEMPORADA: t.ID_TEMPORADA,
         NUMERO_TEMP: t.NUMERO_TEMP,
         TITULO_TEMP: t.TITULO_TEMP,
+        ANIO_ESTRENO: t.ANIO_ESTRENO,
         TOTAL_EPISODIOS: eps.length,
-        DURACION_TOTAL_MINUTOS: totalDuracion
+        DURACION_TOTAL_MIN: totalDuracion
       };
     });
     return { rows: data };
@@ -393,13 +405,17 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
     const data = db.CONTENIDO_RELACIONADO.map(r => {
       const cBase = db.CONTENIDO.find(c => c.ID_CONTENIDO === r.ID_CONTENIDO_BASE);
       const cRel = db.CONTENIDO.find(c => c.ID_CONTENIDO === r.ID_CONTENIDO_REL);
+      const catBase = cBase ? db.CATEGORIAS.find(cat => cat.ID_CATEGORIA === cBase.ID_CATEGORIA) : null;
+      const catRel = cRel ? db.CATEGORIAS.find(cat => cat.ID_CATEGORIA === cRel.ID_CATEGORIA) : null;
       return {
-        ID_CONTENIDO_BASE: r.ID_CONTENIDO_BASE,
+        ID_BASE: r.ID_CONTENIDO_BASE,
         TITULO_BASE: cBase ? cBase.TITULO : '',
-        ID_CONTENIDO_REL: r.ID_CONTENIDO_REL,
-        TITULO_REL: cRel ? cRel.TITULO : '',
+        CATEGORIA_BASE: catBase ? catBase.NOMBRE_CAT : '',
         TIPO_RELACION: r.TIPO_RELACION,
-        DESCRIPCION_RELACION: r.DESCRIPCION_RELACION
+        DESCRIPCION_RELACION: r.DESCRIPCION_RELACION,
+        ID_RELACIONADO: r.ID_CONTENIDO_REL,
+        TITULO_RELACIONADO: cRel ? cRel.TITULO : '',
+        CATEGORIA_RELACIONADO: catRel ? catRel.NOMBRE_CAT : ''
       };
     });
     return { rows: data };
@@ -411,23 +427,20 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
     const data = db.USUARIOS.map(u => {
       const p = db.PLANES.find(pl => pl.ID_PLAN === u.ID_PLAN);
       const sub = subs.rows.find(s => s.ID_USUARIO === u.ID_USUARIO);
+      const ref = u.ID_REFERIDOR ? db.USUARIOS.find(user => user.ID_USUARIO === u.ID_REFERIDOR) : null;
       return {
         ID_USUARIO: u.ID_USUARIO,
-        NOMBRE: u.NOMBRE,
-        APELLIDO: u.APELLIDO,
+        NOMBRE_COMPLETO: `${u.NOMBRE} ${u.APELLIDO}`,
         EMAIL: u.EMAIL,
-        TELEFONO: u.TELEFONO,
-        FECHA_NACIMIENTO: u.FECHA_NACIMIENTO,
         CIUDAD_RESIDENCIA: u.CIUDAD_RESIDENCIA,
-        ID_PLAN: u.ID_PLAN,
         NOMBRE_PLAN: p ? p.NOMBRE_PLAN : '',
         PRECIO_MENSUAL: p ? p.PRECIO_MENSUAL : 0,
         ESTADO_CUENTA: u.ESTADO_CUENTA,
+        FECHA_REGISTRO: u.FECHA_REGISTRO,
         FECHA_ULTIMO_PAGO: sub ? sub.FECHA_ULTIMO_PAGO : null,
         FECHA_VENCIMIENTO: sub ? sub.FECHA_VENCIMIENTO : null,
         ESTADO_SUSCRIPCION: sub ? sub.ESTADO_SUSCRIPCION : 'VENCIDO',
-        FECHA_REGISTRO: u.FECHA_REGISTRO,
-        ID_REFERIDOR: u.ID_REFERIDOR
+        REFERIDOR: ref ? `${ref.NOMBRE} ${ref.APELLIDO}` : null
       };
     });
     return { rows: data };
@@ -435,22 +448,51 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
 
   // V_USUARIOS_ACTIVOS
   if (queryUpper.includes('V_USUARIOS_ACTIVOS')) {
-    const all = await executeSimulatedQuery('SELECT * FROM V_USUARIOS_CON_PLAN');
-    return { rows: all.rows.filter(u => u.ESTADO_CUENTA === 'ACTIVO' && u.ESTADO_SUSCRIPCION === 'ACTIVO') };
+    const subs = await executeSimulatedQuery('SELECT * FROM V_ESTADO_SUSCRIPCION');
+    const data = db.USUARIOS.filter(u => u.ESTADO_CUENTA === 'ACTIVO').map(u => {
+      const p = db.PLANES.find(pl => pl.ID_PLAN === u.ID_PLAN);
+      const quality = p ? db.NIVELES_CALIDAD.find(nc => nc.CALIDAD_VIDEO === p.CALIDAD_VIDEO) : null;
+      const sub = subs.rows.find(s => s.ID_USUARIO === u.ID_USUARIO);
+      if (sub && sub.ESTADO_SUSCRIPCION === 'ACTIVO') {
+        return {
+          ID_USUARIO: u.ID_USUARIO,
+          NOMBRE_COMPLETO: `${u.NOMBRE} ${u.APELLIDO}`,
+          EMAIL: u.EMAIL,
+          TELEFONO: u.TELEFONO,
+          CIUDAD_RESIDENCIA: u.CIUDAD_RESIDENCIA,
+          NOMBRE_PLAN: p ? p.NOMBRE_PLAN : '',
+          PRECIO_MENSUAL: p ? p.PRECIO_MENSUAL : 0,
+          CALIDAD_VIDEO: p ? p.CALIDAD_VIDEO : '',
+          MAX_PANTALLAS: quality ? quality.MAX_PANTALLAS : 0,
+          MAX_PERFILES: quality ? quality.MAX_PERFILES : 0,
+          ESTADO_CUENTA: u.ESTADO_CUENTA,
+          FECHA_REGISTRO: u.FECHA_REGISTRO,
+          FECHA_VENCIMIENTO: sub ? sub.FECHA_VENCIMIENTO : null,
+          ESTADO_SUSCRIPCION: sub ? sub.ESTADO_SUSCRIPCION : 'ACTIVO'
+        };
+      }
+      return null;
+    }).filter(Boolean);
+    return { rows: data };
   }
 
   // V_PERFILES_USUARIO
   if (queryUpper.includes('V_PERFILES_USUARIO')) {
     const data = db.PERFILES.map(perf => {
       const user = db.USUARIOS.find(u => u.ID_USUARIO === perf.ID_USUARIO);
+      const plan = user ? db.PLANES.find(p => p.ID_PLAN === user.ID_PLAN) : null;
+      const quality = plan ? db.NIVELES_CALIDAD.find(nc => nc.CALIDAD_VIDEO === plan.CALIDAD_VIDEO) : null;
       return {
-        ID_PERFIL: perf.ID_PERFIL,
         ID_USUARIO: perf.ID_USUARIO,
+        NOMBRE_USUARIO: user ? `${user.NOMBRE} ${user.APELLIDO}` : '',
+        EMAIL: user ? user.EMAIL : '',
+        ID_PERFIL: perf.ID_PERFIL,
         NOMBRE_PERFIL: perf.NOMBRE_PERFIL,
         TIPO_PERFIL: perf.TIPO_PERFIL,
         AVATAR: perf.AVATAR,
         ES_DEFAULT: perf.ES_DEFAULT,
-        DUEÑO: user ? `${user.NOMBRE} ${user.APELLIDO}` : ''
+        NOMBRE_PLAN: plan ? plan.NOMBRE_PLAN : '',
+        MAX_PERFILES: quality ? quality.MAX_PERFILES : 1
       };
     });
     return { rows: data };
@@ -467,10 +509,10 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
       return {
         ID_USUARIO: u.ID_USUARIO,
         NOMBRE_COMPLETO: `${u.NOMBRE} ${u.APELLIDO}`,
-        PLAN_SUSCRITO: plan ? plan.NOMBRE_PLAN : '',
+        NOMBRE_PLAN: plan ? plan.NOMBRE_PLAN : '',
+        MAX_PERFILES: maxPerfiles,
         PERFILES_CREADOS: creados,
-        MAX_PERFILES_PERMITIDOS: maxPerfiles,
-        PORCENTAJE_USO: Math.round((creados / maxPerfiles) * 100)
+        PERFILES_DISPONIBLES: Math.max(0, maxPerfiles - creados)
       };
     });
     return { rows: data };
@@ -482,24 +524,28 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
       const perf = db.PERFILES.find(p => p.ID_PERFIL === r.ID_PERFIL);
       const user = perf ? db.USUARIOS.find(u => u.ID_USUARIO === perf.ID_USUARIO) : null;
       const cont = db.CONTENIDO.find(c => c.ID_CONTENIDO === r.ID_CONTENIDO);
+      const cat = cont ? db.CATEGORIAS.find(cat => cat.ID_CATEGORIA === cont.ID_CATEGORIA) : null;
       const ep = r.ID_EPISODIO ? db.EPISODIOS.find(e => e.ID_EPISODIO === r.ID_EPISODIO) : null;
       
       const duracion = r.FECHA_HORA_FIN ? Math.round((r.FECHA_HORA_FIN.getTime() - r.FECHA_HORA_INICIO.getTime()) / 60000) : 0;
 
       return {
         ID_REPRODUCCION: r.ID_REPRODUCCION,
+        ID_USUARIO: user ? user.ID_USUARIO : null,
+        NOMBRE_USUARIO: user ? `${user.NOMBRE} ${user.APELLIDO}` : '',
         ID_PERFIL: r.ID_PERFIL,
         NOMBRE_PERFIL: perf ? perf.NOMBRE_PERFIL : '',
-        ID_USUARIO: user ? user.ID_USUARIO : null,
-        USUARIO: user ? `${user.NOMBRE} ${user.APELLIDO}` : '',
+        TIPO_PERFIL: perf ? perf.TIPO_PERFIL : 'Adulto',
         ID_CONTENIDO: r.ID_CONTENIDO,
         CONTENIDO: cont ? cont.TITULO : '',
-        ID_EPISODIO: r.ID_EPISODIO,
-        EPISODIO: ep ? ep.TITULO_EP : null,
+        CATEGORIA: cat ? cat.NOMBRE_CAT : '',
+        NUMERO_EPISODIO: ep ? ep.NUMERO_EPISODIO : null,
+        TITULO_EP: ep ? ep.TITULO_EP : null,
         FECHA_HORA_INICIO: r.FECHA_HORA_INICIO,
         FECHA_HORA_FIN: r.FECHA_HORA_FIN,
-        DURACION_MINUTOS: duracion,
+        MINUTOS_REPRODUCIDOS: duracion,
         PORCENTAJE_AVANCE: r.PORCENTAJE_AVANCE,
+        ESTADO_REPRODUCCION: r.PORCENTAJE_AVANCE >= 90 ? 'COMPLETO' : 'EN_PROGRESO',
         DISPOSITIVO: r.DISPOSITIVO
       };
     });
@@ -508,19 +554,25 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
 
   // V_CONTENIDO_MAS_REPRODUCIDO
   if (queryUpper.includes('V_CONTENIDO_MAS_REPRODUCIDO')) {
-    const counts = {};
-    db.REPRODUCCIONES.forEach(r => {
-      counts[r.ID_CONTENIDO] = (counts[r.ID_CONTENIDO] || 0) + 1;
-    });
-
     const data = db.CONTENIDO.map(c => {
+      const repros = db.REPRODUCCIONES.filter(r => r.ID_CONTENIDO === c.ID_CONTENIDO);
+      const perfilesUnicos = new Set(repros.map(r => r.ID_PERFIL)).size;
+      const totalAvance = repros.reduce((sum, r) => sum + (r.PORCENTAJE_AVANCE || 0), 0);
+      const promedioAvance = repros.length > 0 ? Math.round(totalAvance / repros.length) : 0;
+      const completas = repros.filter(r => (r.PORCENTAJE_AVANCE || 0) >= 95).length;
+      const cat = db.CATEGORIAS.find(cat => cat.ID_CATEGORIA === c.ID_CATEGORIA);
+
       return {
         ID_CONTENIDO: c.ID_CONTENIDO,
         TITULO: c.TITULO,
-        REPRODUCCIONES: counts[c.ID_CONTENIDO] || 0,
-        POPULARIDAD: c.POPULARIDAD
+        CATEGORIA: cat ? cat.NOMBRE_CAT : '',
+        ES_ORIGINAL: c.ES_ORIGINAL,
+        TOTAL_REPRODUCCIONES: repros.length,
+        PERFILES_UNICOS: perfilesUnicos,
+        PROMEDIO_AVANCE: promedioAvance,
+        REPRODUCCIONES_COMPLETAS: completas
       };
-    }).sort((a, b) => b.REPRODUCCIONES - a.REPRODUCCIONES);
+    }).sort((a, b) => b.TOTAL_REPRODUCCIONES - a.TOTAL_REPRODUCCIONES);
 
     return { rows: data };
   }
@@ -529,15 +581,18 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
   if (queryUpper.includes('V_USO_POR_DISPOSITIVO')) {
     const counts = {};
     db.REPRODUCCIONES.forEach(r => {
-      counts[r.DISPOSITIVO] = (counts[r.DISPOSITIVO] || 0) + 1;
+      counts[r.DISPOSITIVO] = counts[r.DISPOSITIVO] || { count: 0, perfiles: new Set(), totalAvance: 0 };
+      counts[r.DISPOSITIVO].count++;
+      counts[r.DISPOSITIVO].perfiles.add(r.ID_PERFIL);
+      counts[r.DISPOSITIVO].totalAvance += r.PORCENTAJE_AVANCE || 0;
     });
 
-    const total = db.REPRODUCCIONES.length;
     const data = Object.keys(counts).map(disp => {
       return {
         DISPOSITIVO: disp,
-        REPRODUCCIONES: counts[disp],
-        PORCENTAJE: Math.round((counts[disp] / total) * 100)
+        TOTAL_REPRODUCCIONES: counts[disp].count,
+        PERFILES_UNICOS: counts[disp].perfiles.size,
+        PROMEDIO_AVANCE: Math.round(counts[disp].totalAvance / counts[disp].count)
       };
     });
     return { rows: data };
@@ -548,19 +603,38 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
     const hist = await executeSimulatedQuery('SELECT * FROM V_HISTORIAL_REPRODUCCIONES');
     const hace30dias = new Date();
     hace30dias.setDate(hace30dias.getDate() - 30);
-    return { rows: hist.rows.filter(r => r.FECHA_HORA_INICIO >= hace30dias) };
+    const filtered = hist.rows.filter(r => r.FECHA_HORA_INICIO >= hace30dias).map(r => {
+      return {
+        ID_REPRODUCCION: r.ID_REPRODUCCION,
+        NOMBRE_USUARIO: r.NOMBRE_USUARIO,
+        NOMBRE_PERFIL: r.NOMBRE_PERFIL,
+        CONTENIDO: r.CONTENIDO,
+        CATEGORIA: r.CATEGORIA,
+        FECHA_HORA_INICIO: r.FECHA_HORA_INICIO,
+        PORCENTAJE_AVANCE: r.PORCENTAJE_AVANCE,
+        DISPOSITIVO: r.DISPOSITIVO
+      };
+    });
+    return { rows: filtered };
   }
 
   // V_FAVORITOS_PERFIL
   if (queryUpper.includes('V_FAVORITOS_PERFIL')) {
     const data = db.FAVORITOS.map(f => {
       const p = db.PERFILES.find(per => per.ID_PERFIL === f.ID_PERFIL);
+      const u = p ? db.USUARIOS.find(user => user.ID_USUARIO === p.ID_USUARIO) : null;
       const c = db.CONTENIDO.find(con => con.ID_CONTENIDO === f.ID_CONTENIDO);
+      const cat = c ? db.CATEGORIAS.find(cat => cat.ID_CATEGORIA === c.ID_CATEGORIA) : null;
       return {
+        ID_USUARIO: u ? u.ID_USUARIO : null,
+        NOMBRE_USUARIO: u ? `${u.NOMBRE} ${u.APELLIDO}` : '',
         ID_PERFIL: f.ID_PERFIL,
         NOMBRE_PERFIL: p ? p.NOMBRE_PERFIL : '',
         ID_CONTENIDO: f.ID_CONTENIDO,
-        TITULO: c ? c.TITULO : '',
+        CONTENIDO: c ? c.TITULO : '',
+        CATEGORIA: cat ? cat.NOMBRE_CAT : '',
+        CLASIFICACION_EDAD: c ? c.CLASIFICACION_EDAD : '',
+        ES_ORIGINAL: c ? c.ES_ORIGINAL : 'N',
         FECHA_AGREGADO: f.FECHA_AGREGADO
       };
     });
@@ -575,10 +649,10 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
       return {
         ID_PAGO: p.ID_PAGO,
         ID_USUARIO: p.ID_USUARIO,
-        USUARIO: u ? `${u.NOMBRE} ${u.APELLIDO}` : '',
-        ID_PLAN: p.ID_PLAN,
+        NOMBRE_USUARIO: u ? `${u.NOMBRE} ${u.APELLIDO}` : '',
+        EMAIL: u ? u.EMAIL : '',
         NOMBRE_PLAN: plan ? plan.NOMBRE_PLAN : '',
-        MONTO_ORIGINAL: plan ? plan.PRECIO_MENSUAL : 0,
+        MONTO: plan ? plan.PRECIO_MENSUAL : 0,
         DESCUENTO_PCT: p.DESCUENTO_PCT,
         MONTO_FINAL: p.MONTO,
         METODO_PAGO: p.METODO_PAGO,
@@ -594,27 +668,28 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
   // V_INGRESOS_EXITOSOS
   if (queryUpper.includes('V_INGRESOS_EXITOSOS')) {
     const hist = await executeSimulatedQuery('SELECT * FROM V_PAGOS_HISTORIAL');
-    return { rows: hist.rows.filter(p => p.ESTADO_PAGO === 'EXITOSO') };
+    const data = hist.rows.filter(p => p.ESTADO_PAGO === 'EXITOSO').map(p => {
+      return {
+        ...p,
+        MONTO_COBRADO: p.MONTO_FINAL
+      };
+    });
+    return { rows: data };
   }
 
   // V_INGRESOS_POR_PLAN (Ingresos netos por plan)
   if (queryUpper.includes('V_INGRESOS_POR_PLAN')) {
-    // Agrupar por mes y plan
-    const exitosos = db.PAGOS.filter(p => p.ESTADO_PAGO === 'EXITOSO');
     const plans = db.PLANES;
-
     const data = [];
-    // Simulamos los últimos 5 meses
-    const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo'];
+    const meses = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'];
     meses.forEach((mes, idx) => {
       plans.forEach(plan => {
-        // Simulamos montos distribuidos
         let baseMonto = plan.PRECIO_MENSUAL * (idx + 1) * 2.3;
         data.push({
-          MES: mes,
-          PLAN: plan.NOMBRE_PLAN,
-          INGRESOS_NETOS: Math.round(baseMonto),
-          TRANSACCIONES: idx + 2
+          NOMBRE_PLAN: plan.NOMBRE_PLAN,
+          ANIO_MES: mes,
+          TOTAL_PAGOS: idx + 2,
+          INGRESOS_NETOS: Math.round(baseMonto)
         });
       });
     });
@@ -624,7 +699,20 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
   // V_PAGOS_PROBLEMATICOS
   if (queryUpper.includes('V_PAGOS_PROBLEMATICOS')) {
     const hist = await executeSimulatedQuery('SELECT * FROM V_PAGOS_HISTORIAL');
-    return { rows: hist.rows.filter(p => p.ESTADO_PAGO === 'PENDIENTE' || p.ESTADO_PAGO === 'FALLIDO') };
+    const filtered = hist.rows.filter(p => p.ESTADO_PAGO === 'PENDIENTE' || p.ESTADO_PAGO === 'FALLIDO').map(p => {
+      return {
+        ID_USUARIO: p.ID_USUARIO,
+        NOMBRE_USUARIO: p.NOMBRE_USUARIO,
+        EMAIL: p.EMAIL,
+        NOMBRE_PLAN: p.NOMBRE_PLAN,
+        ID_PAGO: p.ID_PAGO,
+        MONTO: p.MONTO_FINAL,
+        METODO_PAGO: p.METODO_PAGO,
+        ESTADO_PAGO: p.ESTADO_PAGO,
+        FECHA_PAGO: p.FECHA_PAGO
+      };
+    });
+    return { rows: filtered };
   }
 
   // --- CONSULTAS DIRECTAS Y CRUDS ---
@@ -1070,16 +1158,16 @@ async function executeSimulatedQuery(sql, binds = {}, options = {}) {
   // fn_calc_monto
 
   if (queryUpper.includes('FN_CALC_MONTO')) {
-    const idUsuario = binds.id_usuario || binds.id || 1;
+    const idUsuario = binds.p_id_usuario || binds.id_usuario || binds.id || 1;
     const monto = fn_calc_monto(idUsuario);
-    return { rows: [{ MONTO_CALCULADO: monto }] };
+    return { rows: [{ MONTO: monto }] };
   }
 
   // fn_cont_recomended
   if (queryUpper.includes('FN_CONT_RECOMENDADO')) {
-    const idPerfil = binds.id_perfil || binds.id || 1;
+    const idPerfil = binds.p_id_perfil || binds.id_perfil || binds.id || 1;
     const recom = fn_cont_recomended(idPerfil);
-    return { rows: [{ RECOMENDADO: recom }] };
+    return { rows: [{ TITULO: recom }] };
   }
 
   // --- EJECUCIÓN DE PROCEDIMIENTOS ALMACENADOS ---

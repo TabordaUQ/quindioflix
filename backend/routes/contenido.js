@@ -13,40 +13,50 @@ const contentAuth = [auth, roles(['ROL_QF_CONTENIDO', 'ROL_QF_ADMIN'])];
 router.get('/', auth, async (req, res) => {
   const { search, categoria, clasificacion, es_original, page = 1, limit = 10 } = req.query;
   const offset = (parseInt(page) - 1) * parseInt(limit);
+  const maxRow = offset + parseInt(limit);
 
   try {
-    let query = `SELECT * FROM V_CONTENIDO_COMPLETO WHERE 1=1`;
+    // Query base sin paginación (para la subquery)
+    let baseQuery = `SELECT ID_CONTENIDO, TITULO, ANIO_LANZAMIENTO, DURACION_MINUTOS, CLASIFICACION_EDAD, FECHA_AGREGADO, ES_ORIGINAL, CATEGORIA AS NOMBRE_CAT, RESPONSABLE, GENEROS FROM V_CONTENIDO_COMPLETO WHERE 1=1`;
     const binds = {};
 
     if (search) {
-      query += ` AND UPPER(TITULO) LIKE UPPER(:patron)`;
+      baseQuery += ` AND UPPER(TITULO) LIKE UPPER(:patron)`;
       binds.patron = `%${search}%`;
     }
     if (categoria) {
-      query += ` AND ID_CATEGORIA = :categoria`;
+      baseQuery += ` AND ID_CONTENIDO IN (SELECT ID_CONTENIDO FROM CONTENIDO WHERE ID_CATEGORIA = :categoria)`;
       binds.categoria = parseInt(categoria);
     }
     if (clasificacion) {
-      query += ` AND CLASIFICACION_EDAD = :clasificacion`;
+      baseQuery += ` AND CLASIFICACION_EDAD = :clasificacion`;
       binds.clasificacion = clasificacion;
     }
     if (es_original) {
-      query += ` AND ES_ORIGINAL = :es_original`;
+      baseQuery += ` AND ES_ORIGINAL = :es_original`;
       binds.es_original = es_original;
     }
 
-    // Agregar paginación compatible con Oracle 12c+
-    query += ` ORDER BY ID_CONTENIDO OFFSET :offsetRows ROWS FETCH NEXT :limitRows ROWS ONLY`;
-    binds.offsetRows = offset;
-    binds.limitRows = parseInt(limit);
+    baseQuery += ` ORDER BY ID_CONTENIDO`;
+
+    // Paginación Oracle 11g con ROWNUM
+    const query = `
+      SELECT * FROM (
+        SELECT inner.*, ROWNUM AS rn FROM (
+          ${baseQuery}
+        ) inner WHERE ROWNUM <= :maxRow
+      ) WHERE rn > :offset
+    `;
+    binds.maxRow = maxRow;
+    binds.offset = offset;
 
     const result = await dbConfig.execute(query, binds);
-    
+
     // Obtener total para calcular páginas
     let countQuery = `SELECT COUNT(*) AS TOTAL FROM V_CONTENIDO_COMPLETO WHERE 1=1`;
     const countBinds = {};
     if (search) { countQuery += ` AND UPPER(TITULO) LIKE UPPER(:patron)`; countBinds.patron = `%${search}%`; }
-    if (categoria) { countQuery += ` AND ID_CATEGORIA = :categoria`; countBinds.categoria = parseInt(categoria); }
+    if (categoria) { countQuery += ` AND ID_CONTENIDO IN (SELECT ID_CONTENIDO FROM CONTENIDO WHERE ID_CATEGORIA = :categoria)`; countBinds.categoria = parseInt(categoria); }
     if (clasificacion) { countQuery += ` AND CLASIFICACION_EDAD = :clasificacion`; countBinds.clasificacion = clasificacion; }
     if (es_original) { countQuery += ` AND ES_ORIGINAL = :es_original`; countBinds.es_original = es_original; }
 
@@ -69,7 +79,7 @@ router.get('/', auth, async (req, res) => {
 // @route   GET api/contenido/categorias
 router.get('/categorias', auth, async (req, res) => {
   try {
-    const result = await dbConfig.execute('SELECT * FROM CATEGORIAS ORDER BY NOMBRE_CAT');
+    const result = await dbConfig.execute('SELECT ID_CATEGORIA, NOMBRE_CAT, DESCRIPCION FROM CATEGORIAS ORDER BY NOMBRE_CAT');
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: 'Error al obtener categorías.' });
@@ -79,7 +89,7 @@ router.get('/categorias', auth, async (req, res) => {
 // @route   GET api/contenido/generos
 router.get('/generos', auth, async (req, res) => {
   try {
-    const result = await dbConfig.execute('SELECT * FROM GENEROS ORDER BY NOMBRE_GENERO');
+    const result = await dbConfig.execute('SELECT ID_GENERO, NOMBRE_GENERO, DESCRIPCION FROM GENEROS ORDER BY NOMBRE_GENERO');
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: 'Error al obtener géneros.' });
@@ -92,7 +102,7 @@ router.get('/generos', auth, async (req, res) => {
 router.get('/:id', auth, async (req, res) => {
   try {
     const contentRes = await dbConfig.execute(
-      `SELECT * FROM V_CONTENIDO_COMPLETO WHERE ID_CONTENIDO = :id`,
+      `SELECT ID_CONTENIDO, TITULO, ANIO_LANZAMIENTO, DURACION_MINUTOS, CLASIFICACION_EDAD, FECHA_AGREGADO, ES_ORIGINAL, CATEGORIA AS NOMBRE_CAT, RESPONSABLE, GENEROS FROM V_CONTENIDO_COMPLETO WHERE ID_CONTENIDO = :id`,
       { id: parseInt(req.params.id) }
     );
 
@@ -102,13 +112,13 @@ router.get('/:id', auth, async (req, res) => {
 
     // Obtener géneros asociados
     const genRes = await dbConfig.execute(
-      `SELECT g.* FROM CONTENIDO_GENERO cg JOIN GENEROS g ON cg.ID_GENERO = g.ID_GENERO WHERE cg.ID_CONTENIDO = :id`,
+      `SELECT g.ID_GENERO, g.NOMBRE_GENERO, g.DESCRIPCION FROM CONTENIDO_GENERO cg JOIN GENEROS g ON cg.ID_GENERO = g.ID_GENERO WHERE cg.ID_CONTENIDO = :id`,
       { id: parseInt(req.params.id) }
     );
 
     // Obtener relaciones asociadas
     const relRes = await dbConfig.execute(
-      `SELECT r.*, c.TITULO AS TITULO_REL 
+      `SELECT r.ID_CONTENIDO_BASE, r.ID_CONTENIDO_REL, r.TIPO_RELACION, r.DESCRIPCION_RELACION, c.TITULO AS TITULO_REL 
        FROM CONTENIDO_RELACIONADO r 
        JOIN CONTENIDO c ON r.ID_CONTENIDO_REL = c.ID_CONTENIDO 
        WHERE r.ID_CONTENIDO_BASE = :id`,
@@ -154,6 +164,7 @@ router.post('/', contentAuth, async (req, res) => {
         :clasificacion_edad, SYSDATE, :es_original, :id_categoria,
         :id_empleado_resp, 0
       )
+      RETURNING ID_CONTENIDO INTO :id_contenido
     `;
 
     const binds = {
@@ -164,13 +175,12 @@ router.post('/', contentAuth, async (req, res) => {
       clasificacion_edad: clasificacion_edad || 'TP',
       es_original: es_original || 'N',
       id_categoria: parseInt(id_categoria),
-      id_empleado_resp: id_empleado_resp ? parseInt(id_empleado_resp) : null
+      id_empleado_resp: id_empleado_resp ? parseInt(id_empleado_resp) : null,
+      id_contenido: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
     };
 
     const result = await dbConfig.execute(sql, binds);
-    
-    // Obtener ID insertado
-    const newId = result.outBinds?.id_contenido || result.lastRowid;
+    const newId = result.outBinds.id_contenido[0];
 
     res.status(201).json({
       message: 'Contenido creado exitosamente.',
@@ -254,7 +264,7 @@ router.delete('/:id', contentAuth, async (req, res) => {
 router.get('/:id/temporadas', auth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT * FROM TEMPORADAS WHERE ID_CONTENIDO = :id ORDER BY NUMERO_TEMP`,
+      `SELECT ID_TEMPORADA, ID_CONTENIDO, NUMERO_TEMP, TITULO_TEMP, ANIO_ESTRENO FROM TEMPORADAS WHERE ID_CONTENIDO = :id ORDER BY NUMERO_TEMP`,
       { id: parseInt(req.params.id) }
     );
     res.json(result.rows);
@@ -272,14 +282,19 @@ router.post('/:id/temporadas', contentAuth, async (req, res) => {
     const sql = `
       INSERT INTO TEMPORADAS (ID_TEMPORADA, ID_CONTENIDO, NUMERO_TEMP, TITULO_TEMP, ANIO_ESTRENO)
       VALUES (seq_temporadas.NEXTVAL, :id_contenido, :numero_temp, :titulo_temp, :anio_estreno)
+      RETURNING ID_TEMPORADA INTO :id_temporada
     `;
-    await dbConfig.execute(sql, {
+    const result = await dbConfig.execute(sql, {
       id_contenido,
       numero_temp: parseInt(numero_temp),
       titulo_temp,
-      anio_estreno: parseInt(anio_estreno)
+      anio_estreno: parseInt(anio_estreno),
+      id_temporada: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
     });
-    res.status(201).json({ message: 'Temporada agregada con éxito.' });
+    res.status(201).json({
+      message: 'Temporada agregada con éxito.',
+      id_temporada: result.outBinds.id_temporada[0]
+    });
   } catch (err) {
     res.status(500).json({ error: `Error: ${err.message}` });
   }
@@ -291,7 +306,7 @@ router.post('/:id/temporadas', contentAuth, async (req, res) => {
 router.get('/temporadas/:idTemp/episodios', auth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT * FROM EPISODIOS WHERE ID_TEMPORADA = :idTemp ORDER BY NUMERO_EPISODIO`,
+      `SELECT ID_EPISODIO, ID_TEMPORADA, NUMERO_EPISODIO, TITULO_EP, DURACION_MINUTOS, SINOPSIS_EP FROM EPISODIOS WHERE ID_TEMPORADA = :idTemp ORDER BY NUMERO_EPISODIO`,
       { idTemp: parseInt(req.params.idTemp) }
     );
     res.json(result.rows);
@@ -309,15 +324,20 @@ router.post('/temporadas/:idTemp/episodios', contentAuth, async (req, res) => {
     const sql = `
       INSERT INTO EPISODIOS (ID_EPISODIO, ID_TEMPORADA, NUMERO_EPISODIO, TITULO_EP, DURACION_MINUTOS, SINOPSIS_EP)
       VALUES (seq_episodios.NEXTVAL, :id_temporada, :numero_episodio, :titulo_ep, :duracion_minutos, :sinopsis_ep)
+      RETURNING ID_EPISODIO INTO :id_episodio
     `;
-    await dbConfig.execute(sql, {
+    const result = await dbConfig.execute(sql, {
       id_temporada,
       numero_episodio: parseInt(numero_episodio),
       titulo_ep,
       duracion_minutos: parseInt(duracion_minutos),
-      sinopsis_ep
+      sinopsis_ep,
+      id_episodio: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
     });
-    res.status(201).json({ message: 'Episodio agregado con éxito.' });
+    res.status(201).json({
+      message: 'Episodio agregado con éxito.',
+      id_episodio: result.outBinds.id_episodio[0]
+    });
   } catch (err) {
     res.status(500).json({ error: `Error: ${err.message}` });
   }

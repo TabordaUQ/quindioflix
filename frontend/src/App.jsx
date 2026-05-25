@@ -94,7 +94,7 @@ function App() {
           <Route
             path="/usuarios"
             element={
-              <ProtectedRoute allowedRoles={['ROL_QF_SOPORTE']}>
+              <ProtectedRoute allowedRoles={['ROL_QF_SOPORTE', 'ROL_QF_ADMIN']}>
                 <Usuarios />
               </ProtectedRoute>
             }
@@ -124,7 +124,7 @@ function App() {
           <Route
             path="/reportes"
             element={
-              <ProtectedRoute allowedRoles={['ROL_QF_SOPORTE', 'ROL_QF_CONTENIDO']}>
+              <ProtectedRoute allowedRoles={['ROL_QF_SOPORTE', 'ROL_QF_ADMIN']}>
                 <Reportes />
               </ProtectedRoute>
             }

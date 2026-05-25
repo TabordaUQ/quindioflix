@@ -5,7 +5,7 @@ const auth = require('../middleware/auth');
 const roles = require('../middleware/roles');
 
 // Acceso para Soporte, Contenido y Admin
-const modAuth = [auth, roles(['ROL_QF_SOPORTE', 'ROL_QF_CONTENIDO', 'ROL_QF_ADMIN'])];
+const modAuth = [auth, roles(['ROL_QF_SOPORTE', 'ROL_QF_ADMIN'])];
 
 // @route   GET api/reportes
 // @desc    Obtener lista de reportes de contenido

@@ -1,16 +1,16 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { 
-  LayoutDashboard, 
-  Film, 
-  Users, 
-  CreditCard, 
-  Play, 
-  AlertTriangle, 
-  Briefcase, 
-  Settings, 
-  LogOut 
+import {
+  LayoutDashboard,
+  Film,
+  Users,
+  CreditCard,
+  Play,
+  AlertTriangle,
+  Briefcase,
+  Settings,
+  LogOut
 } from 'lucide-react';
 
 const Sidebar = () => {
@@ -52,7 +52,7 @@ const Sidebar = () => {
       path: '/reportes',
       name: 'Moderación de Reportes',
       icon: AlertTriangle,
-      roles: ['ROL_QF_SOPORTE', 'ROL_QF_CONTENIDO']
+      roles: ['ROL_QF_SOPORTE'],
     },
     {
       path: '/empleados',
@@ -103,11 +103,10 @@ const Sidebar = () => {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                  isActive
-                    ? 'bg-netflix-red text-white glow-btn-red shadow-neon-red font-semibold'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
-                }`}
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${isActive
+                  ? 'bg-netflix-red text-white glow-btn-red shadow-neon-red font-semibold'
+                  : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                  }`}
               >
                 <Icon size={18} className={isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'} />
                 <span>{item.name}</span>

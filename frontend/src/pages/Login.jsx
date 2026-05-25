@@ -21,10 +21,10 @@ const Login = () => {
 
   // Credenciales de ejemplo para facilitar el acceso
   const quickLogins = [
-    { user: 'admin_qf', pass: 'admin123', label: 'Admin', color: 'text-netflix-red' },
-    { user: 'finanzas_qf', pass: 'fin123', label: 'Finanzas', color: 'text-emerald-400' },
-    { user: 'contenido_qf', pass: 'cont123', label: 'Contenido', color: 'text-blue-400' },
-    { user: 'soporte_qf', pass: 'sop123', label: 'Soporte', color: 'text-amber-400' },
+    { user: 'usr_qf_admin', pass: 'AdminQFlix2025', label: 'Admin', color: 'text-netflix-red' },
+    { user: 'usr_qf_finanzas', pass: 'FinanzasQFlix2025', label: 'Finanzas', color: 'text-emerald-400' },
+    { user: 'usr_qf_contenido', pass: 'ContenidoQFlix2025', label: 'Contenido', color: 'text-blue-400' },
+    { user: 'usr_qf_soporte', pass: 'SoporteQFlix2025', label: 'Soporte', color: 'text-amber-400' },
   ];
 
   return (

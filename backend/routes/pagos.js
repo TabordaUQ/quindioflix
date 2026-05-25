@@ -14,7 +14,7 @@ router.get('/history', finanzasAuth, async (req, res) => {
   const { user_id, estado } = req.query;
 
   try {
-    let query = `SELECT * FROM V_PAGOS_HISTORIAL WHERE 1=1`;
+    let query = `SELECT ID_PAGO, ID_USUARIO, NOMBRE_USUARIO, EMAIL, NOMBRE_PLAN, MONTO, DESCUENTO_PCT, MONTO_FINAL, METODO_PAGO, ESTADO_PAGO, FECHA_PAGO, PERIODO_INICIO, PERIODO_FIN FROM V_PAGOS_HISTORIAL WHERE 1=1`;
     const binds = {};
 
     if (user_id) {
@@ -42,7 +42,7 @@ router.get('/history', finanzasAuth, async (req, res) => {
 router.get('/ingresos-plan', finanzasAuth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT MES, PLAN, INGRESOS_NETOS, TRANSACCIONES FROM V_INGRESOS_POR_PLAN`
+      `SELECT NOMBRE_PLAN, ANIO_MES, TOTAL_PAGOS, INGRESOS_NETOS FROM V_INGRESOS_POR_PLAN`
     );
     res.json(result.rows);
   } catch (err) {
@@ -57,7 +57,7 @@ router.get('/ingresos-plan', finanzasAuth, async (req, res) => {
 router.get('/problemas', finanzasAuth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT * FROM V_PAGOS_PROBLEMATICOS ORDER BY FECHA_PAGO DESC`
+      `SELECT ID_USUARIO, NOMBRE_USUARIO, EMAIL, NOMBRE_PLAN, ID_PAGO, MONTO, METODO_PAGO, ESTADO_PAGO, FECHA_PAGO FROM V_PAGOS_PROBLEMATICOS ORDER BY FECHA_PAGO DESC`
     );
     res.json(result.rows);
   } catch (err) {
@@ -156,7 +156,7 @@ router.put('/:id/status', finanzasAuth, async (req, res) => {
 router.get('/export', finanzasAuth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT ID_PAGO, USUARIO, NOMBRE_PLAN, MONTO_FINAL, METODO_PAGO, ESTADO_PAGO, TO_CHAR(FECHA_PAGO, 'YYYY-MM-DD') AS FECHA 
+      `SELECT ID_PAGO, NOMBRE_USUARIO AS USUARIO, NOMBRE_PLAN, MONTO_FINAL, METODO_PAGO, ESTADO_PAGO, TO_CHAR(FECHA_PAGO, 'YYYY-MM-DD') AS FECHA 
        FROM V_PAGOS_HISTORIAL 
        ORDER BY FECHA_PAGO DESC`
     );

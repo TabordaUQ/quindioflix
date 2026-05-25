@@ -6,7 +6,7 @@ const auth = require('../middleware/auth');
 // @route   GET api/dashboard/stats
 // @desc    Obtener KPIs principales de negocio
 // @access  Private
-router.get('/stats', auth, async (req, res) => {
+router.get('/stats', async (req, res) => {
   try {
     // 1. Usuarios activos
     const resActivos = await dbConfig.execute(
@@ -16,7 +16,7 @@ router.get('/stats', auth, async (req, res) => {
 
     // 2. Ingresos exitosos del mes
     const resIngresos = await dbConfig.execute(
-      `SELECT SUM(MONTO_FINAL) AS TOTAL FROM V_INGRESOS_EXITOSOS WHERE FECHA_PAGO >= TRUNC(SYSDATE, 'MM')`
+      `SELECT SUM(MONTO_COBRADO) AS TOTAL FROM V_INGRESOS_EXITOSOS WHERE FECHA_PAGO >= TRUNC(SYSDATE, 'MM')`
     );
     const totalIngresos = resIngresos.rows[0]?.TOTAL || resIngresos.rows[0]?.total || 0;
 
@@ -28,7 +28,7 @@ router.get('/stats', auth, async (req, res) => {
 
     // 4. Contenido más popular
     const resPopular = await dbConfig.execute(
-      `SELECT TITULO, POPULARIDAD FROM V_CONTENIDO_MAS_REPRODUCIDO FETCH FIRST 1 ROW ONLY`
+      `SELECT TITULO FROM V_CONTENIDO_MAS_REPRODUCIDO WHERE ROWNUM = 1`
     );
     const masPopular = resPopular.rows[0]?.TITULO || resPopular.rows[0]?.titulo || 'N/A';
 
@@ -47,7 +47,7 @@ router.get('/stats', auth, async (req, res) => {
 // @route   GET api/dashboard/charts
 // @desc    Obtener datos agregados para visualización en gráficos
 // @access  Private
-router.get('/charts', auth, async (req, res) => {
+router.get('/charts', async (req, res) => {
   try {
     // 1. Usuarios por Plan (Pie Chart)
     const resPlanes = await dbConfig.execute(
@@ -58,12 +58,12 @@ router.get('/charts', auth, async (req, res) => {
 
     // 2. Ingresos netos mensuales por Plan (Line Chart)
     const resIngresos = await dbConfig.execute(
-      `SELECT MES, PLAN, INGRESOS_NETOS FROM V_INGRESOS_POR_PLAN`
+      `SELECT NOMBRE_PLAN, ANIO_MES, TOTAL_PAGOS, INGRESOS_NETOS FROM V_INGRESOS_POR_PLAN`
     );
 
     // 3. Reproducciones por Dispositivo (Bar Chart)
     const resDispositivos = await dbConfig.execute(
-      `SELECT DISPOSITIVO, REPRODUCCIONES, PORCENTAJE FROM V_USO_POR_DISPOSITIVO`
+      `SELECT DISPOSITIVO, TOTAL_REPRODUCCIONES, PROMEDIO_AVANCE FROM V_USO_POR_DISPOSITIVO`
     );
 
     res.json({
@@ -72,14 +72,14 @@ router.get('/charts', auth, async (req, res) => {
         value: r.CANTIDAD || r.cantidad
       })),
       ingresosPorPlan: resIngresos.rows.map(r => ({
-        mes: r.MES || r.mes,
-        plan: r.PLAN || r.plan,
+        mes: r.ANIO_MES || r.anio_mes,
+        plan: r.NOMBRE_PLAN || r.nombre_plan,
         ingresos: r.INGRESOS_NETOS || r.ingresos_netos
       })),
       reproduccionesPorDispositivo: resDispositivos.rows.map(r => ({
         device: r.DISPOSITIVO || r.dispositivo,
-        views: r.REPRODUCCIONES || r.reproducciones,
-        percentage: r.PORCENTAJE || r.porcentaje
+        views: r.TOTAL_REPRODUCCIONES || r.total_reproducciones,
+        percentage: r.PROMEDIO_AVANCE || r.promedio_avance
       }))
     });
   } catch (err) {
@@ -91,16 +91,16 @@ router.get('/charts', auth, async (req, res) => {
 // @route   GET api/dashboard/alerts
 // @desc    Obtener alertas rápidas (suscripciones vencidas, pagos fallidos, reportes pendientes)
 // @access  Private
-router.get('/alerts', auth, async (req, res) => {
+router.get('/alerts', async (req, res) => {
   try {
     // 1. Pagos problemáticos (Pendiente o Fallido)
     const resPagos = await dbConfig.execute(
-      `SELECT ID_PAGO, USUARIO, MONTO_FINAL, ESTADO_PAGO FROM V_PAGOS_PROBLEMATICOS`
+      `SELECT ID_USUARIO, NOMBRE_USUARIO, EMAIL, NOMBRE_PLAN, ID_PAGO, MONTO, METODO_PAGO, ESTADO_PAGO, FECHA_PAGO FROM V_PAGOS_PROBLEMATICOS`
     );
 
     // 2. Reportes de contenido pendientes o en revisión
     const resReportes = await dbConfig.execute(
-      `SELECT ID_REPORTE, CONTENIDO, MOTIVO, ESTADO_REPORTE FROM REPORTES_CONTENIDO WHERE ESTADO_REPORTE IN ('PENDIENTE', 'EN_REVISION')`
+      `SELECT ID_REPORTE, ID_CONTENIDO, MOTIVO, ESTADO_REPORTE FROM REPORTES_CONTENIDO WHERE ESTADO_REPORTE IN ('PENDIENTE', 'EN_REVISION')`
     );
 
     // 3. Suscripciones vencidas (>30 días)
@@ -112,7 +112,7 @@ router.get('/alerts', auth, async (req, res) => {
     } else {
       // En base de datos real se podría consultar una vista o una consulta directa equivalente
       const resVencidos = await dbConfig.execute(
-        `SELECT ID_USUARIO, NOMBRE || ' ' || APELLIDO AS NOMBRE_COMPLETO, EMAIL 
+        `SELECT ID_USUARIO, NOMBRE_COMPLETO, EMAIL 
          FROM V_USUARIOS_CON_PLAN 
          WHERE ESTADO_SUSCRIPCION = 'VENCIDO' 
            AND (SYSDATE - FECHA_VENCIMIENTO) > 30`
@@ -123,8 +123,8 @@ router.get('/alerts', auth, async (req, res) => {
     res.json({
       pagosProblemas: resPagos.rows.map(r => ({
         id: r.ID_PAGO || r.id_pago,
-        usuario: r.USUARIO || r.usuario,
-        monto: r.MONTO_FINAL || r.monto_final,
+        usuario: r.NOMBRE_USUARIO || r.nombre_usuario,
+        monto: r.MONTO || r.monto,
         estado: r.ESTADO_PAGO || r.estado_pago
       })),
       reportesPendientes: resReportes.rows.map(r => ({

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Tv, 
-  Search, 
+import {
+  Tv,
+  Search,
   Calendar,
   Sparkles,
   BarChart2,
@@ -17,7 +17,7 @@ const Reproducciones = () => {
   const [rankings, setRankings] = useState([]);
   const [ratings, setRatings] = useState({ resumen: [], reseñas: [] });
   const [users, setUsers] = useState([]);
-  
+
   // Filtros
   const [deviceFilter, setDeviceFilter] = useState('');
   const [searchUser, setSearchUser] = useState('');
@@ -96,25 +96,22 @@ const Reproducciones = () => {
         <div className="flex gap-4 text-sm font-semibold">
           <button
             onClick={() => setActiveSubTab('historial')}
-            className={`pb-2 border-b-2 transition-colors ${
-              activeSubTab === 'historial' ? 'border-netflix-red text-white' : 'border-transparent text-zinc-400 hover:text-white'
-            }`}
+            className={`pb-2 border-b-2 transition-colors ${activeSubTab === 'historial' ? 'border-netflix-red text-white' : 'border-transparent text-zinc-400 hover:text-white'
+              }`}
           >
             Historial General
           </button>
           <button
             onClick={() => setActiveSubTab('ranking')}
-            className={`pb-2 border-b-2 transition-colors ${
-              activeSubTab === 'ranking' ? 'border-netflix-red text-white' : 'border-transparent text-zinc-400 hover:text-white'
-            }`}
+            className={`pb-2 border-b-2 transition-colors ${activeSubTab === 'ranking' ? 'border-netflix-red text-white' : 'border-transparent text-zinc-400 hover:text-white'
+              }`}
           >
             Ranking Popularidad (Vistas)
           </button>
           <button
             onClick={() => setActiveSubTab('resenas')}
-            className={`pb-2 border-b-2 transition-colors ${
-              activeSubTab === 'resenas' ? 'border-netflix-red text-white' : 'border-transparent text-zinc-400 hover:text-white'
-            }`}
+            className={`pb-2 border-b-2 transition-colors ${activeSubTab === 'resenas' ? 'border-netflix-red text-white' : 'border-transparent text-zinc-400 hover:text-white'
+              }`}
           >
             Calificaciones y Reseñas
           </button>
@@ -123,7 +120,7 @@ const Reproducciones = () => {
 
       {activeSubTab === 'historial' ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          
+
           {/* Listado de Historial */}
           <div className="lg:col-span-2 space-y-4">
             <h4 className="font-bold text-lg text-white flex items-center gap-2">
@@ -151,10 +148,10 @@ const Reproducciones = () => {
                   className="w-full px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-zinc-300 outline-none focus:border-netflix-red cursor-pointer"
                 >
                   <option value="">Dispositivo (Todos)</option>
-                  <option value="Smart TV">Smart TV</option>
-                  <option value="Mobile">Móvil</option>
-                  <option value="Tablet">Tablet</option>
-                  <option value="Computer">Computadora</option>
+                  <option value="TV">TV</option>
+                  <option value="CELULAR">Celular</option>
+                  <option value="TABLET">Tablet</option>
+                  <option value="COMPUTADOR">Computador</option>
                 </select>
               </div>
             </div>
@@ -316,7 +313,7 @@ const Reproducciones = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          
+
           {/* Listado de reseñas detalladas */}
           <div className="lg:col-span-2 space-y-4">
             <h4 className="font-bold text-lg text-white flex items-center gap-2">
@@ -336,10 +333,10 @@ const Reproducciones = () => {
                       </div>
                       <div className="flex items-center text-amber-450 gap-0.5">
                         {[...Array(5)].map((_, i) => (
-                          <Star 
-                            key={i} 
-                            size={12} 
-                            className={i < item.ESTRELLAS ? 'text-amber-400 fill-amber-400' : 'text-zinc-600'} 
+                          <Star
+                            key={i}
+                            size={12}
+                            className={i < item.ESTRELLAS ? 'text-amber-400 fill-amber-400' : 'text-zinc-600'}
                           />
                         ))}
                       </div>
