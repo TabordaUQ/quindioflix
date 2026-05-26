@@ -1,22 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Download, 
-  RefreshCw, 
-  AlertTriangle, 
-  CheckCircle2, 
+import {
+  Download,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
   CreditCard,
   TrendingUp,
   DollarSign
 } from 'lucide-react';
-import { 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend 
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend
 } from 'recharts';
 import api from '../services/api';
 
@@ -26,7 +26,7 @@ const Pagos = () => {
   const [paymentsHistory, setPaymentsHistory] = useState([]);
   const [incomeReport, setIncomeReport] = useState([]);
   const [troubledPayments, setTroubledPayments] = useState([]);
-  
+
   const [loading, setLoading] = useState(false);
   const [batchLoading, setBatchLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
@@ -81,10 +81,22 @@ const Pagos = () => {
   // Estructurar ingresos por plan para Recharts
   const monthsMap = {};
   incomeReport.forEach(item => {
-    if (!monthsMap[item.MES]) {
-      monthsMap[item.MES] = { name: item.MES };
+    const mes = item.ANIO_MES || item.anio_mes || item.MES || item.mes;
+    let plan = item.NOMBRE_PLAN || item.nombre_plan || item.PLAN || item.plan || '';
+    const ingresos = item.INGRESOS_NETOS !== undefined ? item.INGRESOS_NETOS : (item.ingresos_netos !== undefined ? item.ingresos_netos : 0);
+
+    if (mes) {
+      if (!monthsMap[mes]) {
+        monthsMap[mes] = { name: mes };
+      }
+      // Normalizar nombre de plan a lo que espera Recharts
+      if (plan.toUpperCase() === 'BASICO' || plan === 'Básico') plan = 'Básico';
+      if (plan.toUpperCase() === 'ESTANDAR' || plan === 'Estándar') plan = 'Estándar';
+      if (plan.toUpperCase() === 'PREMIUM' || plan === 'Premium') plan = 'Premium';
+      if (plan.toUpperCase() === 'QUINDIOPLUS' || plan === 'QuindioPlus') plan = 'QuindioPlus';
+
+      monthsMap[mes][plan] = ingresos;
     }
-    monthsMap[item.MES][item.PLAN] = item.INGRESOS_NETOS;
   });
   const chartData = Object.values(monthsMap);
 
@@ -131,7 +143,7 @@ const Pagos = () => {
       {/* Controles de Lote e Inversión */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <h4 className="font-bold text-lg text-white">Transacciones y Reportes de Ingresos</h4>
-        
+
         <div className="flex flex-wrap gap-3">
           <button
             onClick={handleProcessBatch}
@@ -141,7 +153,7 @@ const Pagos = () => {
             <RefreshCw size={16} className={batchLoading ? 'animate-spin' : ''} />
             <span>{batchLoading ? 'Procesando...' : 'Procesar Lote Pendientes (SP)'}</span>
           </button>
-          
+
           <button
             onClick={handleExportCSV}
             className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 px-5 py-2.5 rounded-xl font-semibold text-sm text-white transition-all"
@@ -165,8 +177,8 @@ const Pagos = () => {
               <BarChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
                 <XAxis dataKey="name" stroke="#a1a1aa" fontSize={12} />
-                <YAxis stroke="#a1a1aa" fontSize={12} tickFormatter={(tick) => `$${tick/1000}k`} />
-                <Tooltip 
+                <YAxis stroke="#a1a1aa" fontSize={12} tickFormatter={(tick) => `$${tick / 1000}k`} />
+                <Tooltip
                   contentStyle={{ backgroundColor: '#18181b', border: '1px solid #3f3f46', borderRadius: '8px' }}
                   formatter={(value) => [formatCOP(value), 'Neto']}
                 />
@@ -196,16 +208,15 @@ const Pagos = () => {
                 troubledPayments.map(p => (
                   <div key={p.ID_PAGO} className="p-3 bg-zinc-900 border border-zinc-850 rounded-lg flex items-center justify-between text-xs">
                     <div>
-                      <span className="font-bold text-white block truncate w-36">{p.USUARIO}</span>
+                      <span className="font-bold text-white block">{p.USUARIO}</span>
                       <span className="text-[10px] text-zinc-400 block mt-0.5">{p.NOMBRE_PLAN} • {p.METODO_PAGO}</span>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="font-bold text-white block">{formatCOP(p.MONTO_FINAL)}</span>
-                      <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase mt-1 ${
-                        p.ESTADO_PAGO === 'PENDIENTE' 
-                          ? 'bg-amber-500/10 text-amber-400' 
+                      <span className="font-bold text-white block">{formatCOP(p.MONTO)}</span>
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase mt-1 ${p.ESTADO_PAGO === 'PENDIENTE'
+                          ? 'bg-amber-500/10 text-amber-400'
                           : 'bg-red-500/10 text-red-400'
-                      }`}>
+                        }`}>
                         {p.ESTADO_PAGO}
                       </span>
                     </div>
@@ -227,7 +238,7 @@ const Pagos = () => {
             <CheckCircle2 size={16} className="text-emerald-400" />
             Historial de Transacciones Completo
           </h5>
-          
+
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -275,13 +286,12 @@ const Pagos = () => {
                       <td className="p-4 font-extrabold text-emerald-400">{formatCOP(p.MONTO_FINAL)}</td>
                       <td className="p-4 text-zinc-400">{p.METODO_PAGO}</td>
                       <td className="p-4">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
-                          p.ESTADO_PAGO === 'EXITOSO' 
-                            ? 'bg-emerald-500/10 text-emerald-400' 
+                        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${p.ESTADO_PAGO === 'EXITOSO'
+                            ? 'bg-emerald-500/10 text-emerald-400'
                             : p.ESTADO_PAGO === 'PENDIENTE'
                               ? 'bg-amber-500/10 text-amber-400'
                               : 'bg-red-500/10 text-red-400'
-                        }`}>
+                          }`}>
                           {p.ESTADO_PAGO}
                         </span>
                       </td>

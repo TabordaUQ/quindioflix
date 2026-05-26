@@ -1,9 +1,17 @@
 const jwt = require('jsonwebtoken');
 
 module.exports = (req, res, next) => {
-  // Obtener token del header
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  // Obtener token del header o query string (para descargas/exports)
+  const authHeader = req.headers['authorization'] || req.query.Authorization || req.query.authorization || req.query.token;
+  let token = null;
+  
+  if (authHeader) {
+    if (authHeader.startsWith('Bearer ')) {
+      token = authHeader.split(' ')[1];
+    } else {
+      token = authHeader;
+    }
+  }
 
   if (!token) {
     return res.status(401).json({ error: 'Acceso denegado. No se proporcionó token de autenticación.' });

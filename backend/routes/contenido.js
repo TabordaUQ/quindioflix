@@ -153,6 +153,15 @@ router.post('/', contentAuth, async (req, res) => {
     return res.status(400).json({ error: 'Por favor, ingrese campos obligatorios (titulo, anio_lanzamiento, id_categoria).' });
   }
 
+  // Parse numeric fields and validate
+  const anio = parseInt(anio_lanzamiento);
+  const duracion = parseInt(duracion_minutos);
+  const categoria = parseInt(id_categoria);
+
+  if (isNaN(anio) || isNaN(duracion) || isNaN(categoria)) {
+    return res.status(400).json({ error: 'Los campos anio_lanzamiento, duracion_minutos e id_categoria deben ser números válidos.' });
+  }
+
   try {
     const sql = `
       INSERT INTO CONTENIDO (
@@ -169,12 +178,12 @@ router.post('/', contentAuth, async (req, res) => {
 
     const binds = {
       titulo,
-      anio_lanzamiento: parseInt(anio_lanzamiento),
-      duracion_minutos: parseInt(duracion_minutos || 0),
+      anio_lanzamiento: anio,
+      duracion_minutos: duracion,
       sinopsis: sinopsis || '',
       clasificacion_edad: clasificacion_edad || 'TP',
       es_original: es_original || 'N',
-      id_categoria: parseInt(id_categoria),
+      id_categoria: categoria,
       id_empleado_resp: id_empleado_resp ? parseInt(id_empleado_resp) : null,
       id_contenido: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
     };
@@ -199,6 +208,17 @@ router.put('/:id', contentAuth, async (req, res) => {
   const { titulo, anio_lanzamiento, duracion_minutos, sinopsis, clasificacion_edad, es_original, id_categoria, id_empleado_resp } = req.body;
   const id_contenido = parseInt(req.params.id);
 
+  // Validación: evitar NaN en campos numéricos obligatorios
+  const anio = parseInt(anio_lanzamiento);
+  const duracion = parseInt(duracion_minutos);
+  const categoria = parseInt(id_categoria);
+
+  if (isNaN(anio) || isNaN(duracion) || isNaN(categoria)) {
+    return res.status(400).json({
+      error: 'Los campos anio_lanzamiento, duracion_minutos e id_categoria deben ser números válidos.'
+    });
+  }
+
   try {
     const sql = `
       UPDATE CONTENIDO SET 
@@ -216,12 +236,12 @@ router.put('/:id', contentAuth, async (req, res) => {
     const binds = {
       id_contenido,
       titulo,
-      anio_lanzamiento: parseInt(anio_lanzamiento),
-      duracion_minutos: parseInt(duracion_minutos || 0),
+      anio_lanzamiento: anio,
+      duracion_minutos: duracion,
       sinopsis: sinopsis || '',
       clasificacion_edad: clasificacion_edad || 'TP',
       es_original: es_original || 'N',
-      id_categoria: parseInt(id_categoria),
+      id_categoria: categoria,
       id_empleado_resp: id_empleado_resp ? parseInt(id_empleado_resp) : null
     };
 
@@ -406,6 +426,162 @@ router.post('/update-popularity', contentAuth, async (req, res) => {
     res.json({ message: 'Popularidad actualizada correctamente en todo el catálogo.' });
   } catch (err) {
     res.status(500).json({ error: `Fallo al ejecutar SP sp_act_pop: ${err.message}` });
+  }
+});
+
+// ----------------------------------------------------------
+// VISTAS DE SOLO LECTURA (datos enriquecidos)
+// ----------------------------------------------------------
+
+// @route   GET api/contenido/vistas/originales
+// @desc    Contenido marcado como original QFlix (V_CONTENIDO_ORIGINAL)
+// @access  Private (Contenido y Admin)
+router.get('/vistas/originales', contentAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_CONTENIDO_ORIGINAL');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/originales:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   GET api/contenido/vistas/infantil
+// @desc    Contenido apto para perfiles infantiles (V_CONTENIDO_INFANTIL)
+// @access  Private (Contenido y Admin)
+router.get('/vistas/infantil', contentAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_CONTENIDO_INFANTIL');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/infantil:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   GET api/contenido/vistas/series-detalle
+// @desc    Series con detalle de temporadas y episodios (V_SERIES_DETALLE)
+// @access  Private (Contenido y Admin)
+router.get('/vistas/series-detalle', contentAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_SERIES_DETALLE');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/series-detalle:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   GET api/contenido/vistas/episodios-por-temporada
+// @desc    Episodios agrupados por temporada (V_EPISODIOS_POR_TEMPORADA)
+// @access  Private (Contenido y Admin)
+router.get('/vistas/episodios-por-temporada', contentAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_EPISODIOS_POR_TEMPORADA');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/episodios-por-temporada:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   GET api/contenido/vistas/relaciones-detalle
+// @desc    Relaciones entre contenidos con detalle (V_CONT_RELA_DETALLE)
+// @access  Private (Contenido y Admin)
+router.get('/vistas/relaciones-detalle', contentAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_CONT_RELA_DETALLE');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/relaciones-detalle:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// ----------------------------------------------------------
+// FUNCIÓN: Contenido recomendado para un perfil
+// ----------------------------------------------------------
+
+// @route   GET api/contenido/recomendado/:id_perfil
+// @desc    Ejecuta fn_cont_recomendado y devuelve el título recomendado
+// @access  Private (Contenido y Admin)
+router.get('/recomendado/:id_perfil', auth, async (req, res) => {
+  const { id_perfil } = req.params;
+  const query = `SELECT fn_cont_recomendado(:p_id_perfil) AS recomendacion FROM DUAL`;
+  const binds = { p_id_perfil: parseInt(id_perfil) };
+  try {
+    const result = await dbConfig.execute(query, binds);
+    const recomendacion = result.rows[0]?.RECOMENDACION || result.rows[0]?.recomendacion || 'Sin recomendacion disponible';
+    res.json({ recomendacion });
+  } catch (err) {
+    console.error('Error en contenido/recomendado:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// ----------------------------------------------------------
+// FAVORITOS CRUD
+// ----------------------------------------------------------
+
+// @route   GET api/contenido/favoritos/:id_perfil
+// @desc    Obtener favoritos de un perfil
+// @access  Private
+router.get('/favoritos/:id_perfil', auth, async (req, res) => {
+  const { id_perfil } = req.params;
+  try {
+    const result = await dbConfig.execute(
+      `SELECT f.ID_PERFIL, f.ID_CONTENIDO, c.TITULO, cat.NOMBRE_CAT AS categoria
+       FROM FAVORITOS f
+       JOIN CONTENIDO c ON f.ID_CONTENIDO = c.ID_CONTENIDO
+       JOIN CATEGORIAS cat ON c.ID_CATEGORIA = cat.ID_CATEGORIA
+       WHERE f.ID_PERFIL = :id_perfil
+       ORDER BY c.TITULO`,
+      { id_perfil: parseInt(id_perfil) }
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error obteniendo favoritos:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   POST api/contenido/favoritos
+// @desc    Agregar contenido a favoritos de un perfil
+// @access  Private
+router.post('/favoritos', auth, async (req, res) => {
+  const { id_perfil, id_contenido } = req.body;
+  if (!id_perfil || !id_contenido) {
+    return res.status(400).json({ error: 'id_perfil e id_contenido son obligatorios.' });
+  }
+  try {
+    await dbConfig.execute(
+      `INSERT INTO FAVORITOS (ID_PERFIL, ID_CONTENIDO) VALUES (:id_perfil, :id_contenido)`,
+      { id_perfil: parseInt(id_perfil), id_contenido: parseInt(id_contenido) }
+    );
+    res.status(201).json({ message: 'Favorito agregado correctamente.' });
+  } catch (err) {
+    console.error('Error agregando favorito:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   DELETE api/contenido/favoritos/:id_perfil/:id_contenido
+// @desc    Eliminar contenido de favoritos de un perfil
+// @access  Private
+router.delete('/favoritos/:id_perfil/:id_contenido', auth, async (req, res) => {
+  const { id_perfil, id_contenido } = req.params;
+  try {
+    const result = await dbConfig.execute(
+      `DELETE FROM FAVORITOS WHERE ID_PERFIL = :id_perfil AND ID_CONTENIDO = :id_contenido`,
+      { id_perfil: parseInt(id_perfil), id_contenido: parseInt(id_contenido) }
+    );
+    if (result.rowsAffected === 0) {
+      return res.status(404).json({ error: 'Favorito no encontrado.' });
+    }
+    res.json({ message: 'Favorito eliminado correctamente.' });
+  } catch (err) {
+    console.error('Error eliminando favorito:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
   }
 });
 

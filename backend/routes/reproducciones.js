@@ -146,4 +146,18 @@ router.get('/reporte-consumo', soporteAuth, async (req, res) => {
   }
 });
 
+// @route   GET api/reproducciones/vistas/recientes
+// @desc    Ver reproducciones recientes de los últimos 30 días (V_REPRODUCCIONES_RECIENTES)
+// @access  Private (Soporte y Admin)
+router.get('/vistas/recientes', soporteAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_REPRODUCCIONES_RECIENTES');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/recientes:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
 module.exports = router;
+

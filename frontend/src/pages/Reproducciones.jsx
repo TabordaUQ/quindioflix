@@ -224,7 +224,9 @@ const Reproducciones = () => {
                   className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 outline-none focus:border-netflix-red cursor-pointer"
                 >
                   {users.map(u => (
-                    <option key={u.ID_USUARIO} value={u.ID_USUARIO}>{u.NOMBRE} {u.APELLIDO}</option>
+                    <option key={u.ID_USUARIO} value={u.ID_USUARIO}>
+                      {u.NOMBRE_COMPLETO || `${u.NOMBRE || ''} ${u.APELLIDO || ''}`.trim() || `Usuario #${u.ID_USUARIO}`}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -270,8 +272,8 @@ const Reproducciones = () => {
                     {spReportData.map(r => (
                       <div key={r.ID_REPRODUCCION} className="p-2.5 bg-zinc-900 border border-zinc-850 rounded-lg space-y-1">
                         <div className="flex justify-between font-bold">
-                          <span className="text-white truncate w-32">{r.CONTENIDO}</span>
-                          <span className="text-netflix-red">{r.MINUTOS} min</span>
+                          <span className="text-white font-bold flex-1 min-w-0 truncate">{r.CONTENIDO}</span>
+                          <span className="text-netflix-red shrink-0">{r.MINUTOS} min</span>
                         </div>
                         <div className="flex justify-between text-[10px] text-zinc-400">
                           <span>Perfil: {r.PERFIL} ({r.DISPOSITIVO})</span>
@@ -300,11 +302,11 @@ const Reproducciones = () => {
                 </span>
                 <div className="flex-1 min-w-0">
                   <span className="font-bold text-white text-sm block truncate">{r.TITULO}</span>
-                  <span className="text-xs text-zinc-400 mt-1 block">Popularidad: {r.POPULARIDAD}%</span>
+                  <span className="text-xs text-zinc-400 mt-1 block">Categoría: {r.CATEGORIA}</span>
                 </div>
                 <div className="text-right shrink-0">
                   <span className="bg-netflix-red/10 border border-netflix-red/20 text-netflix-red text-xs px-3 py-1 rounded-full font-extrabold">
-                    {r.REPRODUCCIONES || 0} vistas
+                    {r.TOTAL_REPRODUCCIONES || 0} vistas
                   </span>
                 </div>
               </div>
@@ -356,7 +358,7 @@ const Reproducciones = () => {
             <div className="space-y-3">
               {ratings.resumen?.map(item => (
                 <div key={item.ID_CONTENIDO} className="p-3 bg-zinc-900/60 border border-zinc-850 rounded-lg text-xs flex justify-between items-center">
-                  <span className="font-bold text-white truncate w-40">{item.TITULO}</span>
+                  <span className="font-bold text-white min-w-0 flex-1 pr-2 break-words">{item.TITULO}</span>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="text-amber-400 font-extrabold flex items-center gap-1">
                       ★ {item.PROMEDIO_ESTRELLAS}

@@ -57,8 +57,16 @@ router.get('/ingresos-plan', finanzasAuth, async (req, res) => {
 router.get('/problemas', finanzasAuth, async (req, res) => {
   try {
     const result = await dbConfig.execute(
-      `SELECT ID_USUARIO, NOMBRE_USUARIO, EMAIL, NOMBRE_PLAN, ID_PAGO, MONTO, METODO_PAGO, ESTADO_PAGO, FECHA_PAGO FROM V_PAGOS_PROBLEMATICOS ORDER BY FECHA_PAGO DESC`
+      `SELECT ID_USUARIO, NOMBRE_USUARIO, EMAIL, NOMBRE_PLAN, ID_PAGO, MONTO, METODO_PAGO, ESTADO_PAGO, FECHA_PAGO 
+       FROM V_PAGOS_PROBLEMATICOS 
+       ORDER BY FECHA_PAGO DESC`
     );
+
+    // Debug: ver qué devuelve Oracle
+    console.log('Columnas:', result.metaData?.map(m => m.name));
+    console.log('Filas devueltas:', result.rows.length);
+    console.log('Primera fila:', result.rows[0]);
+
     res.json(result.rows);
   } catch (err) {
     console.error('Error cargando pagos problemáticos:', err.message);
@@ -80,11 +88,9 @@ router.post('/process-batch', finanzasAuth, async (req, res) => {
     } else {
       // PL/SQL real requiere capturar el retorno o outbind de procesados
       sql = `
-        DECLARE
-          v_procesados NUMBER;
         BEGIN
-          v_procesados := sp_procesar_pagos_lote_tx();
-          :procesados := v_procesados;
+          sp_procesar_pagos_lote_tx();
+          :procesados := 1;
         END;
       `;
       const oracledb = dbConfig.getOracledbRef();

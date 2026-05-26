@@ -243,7 +243,9 @@ const Usuarios = () => {
                       <td className="p-4 font-bold text-zinc-450">#{u.ID_USUARIO}</td>
                       <td className="p-4">
                         <div className="flex flex-col">
-                          <span className="font-bold text-white leading-normal">{u.NOMBRE} {u.APELLIDO}</span>
+                           <span className="font-bold text-white leading-normal">
+                            {u.NOMBRE_COMPLETO || `${u.NOMBRE || ''} ${u.APELLIDO || ''}`.trim() || `Usuario #${u.ID_USUARIO}`}
+                          </span>
                           <span className="text-xs text-zinc-400 mt-0.5">{u.EMAIL}</span>
                         </div>
                       </td>
@@ -343,7 +345,9 @@ const Usuarios = () => {
                 {/* Info básica */}
                 <div className="md:col-span-2 space-y-2.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h5 className="text-lg font-bold text-white">{detailModal.data.info.NOMBRE} {detailModal.data.info.APELLIDO}</h5>
+                    <h5 className="text-lg font-bold text-white">
+                      {detailModal.data.info.NOMBRE_COMPLETO || `${detailModal.data.info.NOMBRE || ''} ${detailModal.data.info.APELLIDO || ''}`.trim() || `Usuario #${detailModal.data.info.ID_USUARIO}`}
+                    </h5>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border ${
                       detailModal.data.info.ESTADO_CUENTA === 'ACTIVO'
                         ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'

@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
       binds.estado_cuenta = estado_cuenta;
     }
     if (plan) {
-      query += ` AND ID_PLAN = :plan`;
+      query += ` AND ID_USUARIO IN (SELECT ID_USUARIO FROM USUARIOS WHERE ID_PLAN = :plan)`;
       binds.plan = parseInt(plan);
     }
 
@@ -145,9 +145,6 @@ router.post('/register', userAccessAuth, async (req, res) => {
   }
 });
 
-// @route   POST api/usuarios/change-plan
-// @desc    Cambiar el plan de un usuario (ejecuta sp_cambiar_plan_tx)
-// @access  Private (Solo ADMIN)
 router.post('/change-plan', adminOnlyAuth, async (req, res) => {
   const { id_usuario, nuevo_plan } = req.body;
 
@@ -156,11 +153,24 @@ router.post('/change-plan', adminOnlyAuth, async (req, res) => {
   }
 
   try {
+    // Si nuevo_plan es un número/ID, buscamos el nombre del plan en la DB
+    let planNombre = nuevo_plan;
+    if (!isNaN(nuevo_plan)) {
+      const planRes = await dbConfig.execute(
+        `SELECT NOMBRE_PLAN FROM PLANES WHERE ID_PLAN = :id_plan`,
+        { id_plan: parseInt(nuevo_plan) }
+      );
+      if (planRes.rows.length === 0) {
+        return res.status(404).json({ error: 'El plan especificado no existe.' });
+      }
+      planNombre = planRes.rows[0].NOMBRE_PLAN || planRes.rows[0].nombre_plan;
+    }
+
     const sql = `BEGIN sp_cambiar_plan_tx(:p_id_usuario, :p_nuevo_plan); END;`;
 
     await dbConfig.execute(sql, {
       p_id_usuario: parseInt(id_usuario),
-      p_nuevo_plan: nuevo_plan.toString()
+      p_nuevo_plan: planNombre.toString()
     });
 
     res.json({ message: 'Plan actualizado exitosamente.' });
@@ -198,4 +208,44 @@ router.put('/:id/status', async (req, res) => {
   }
 });
 
+// @route   GET api/usuarios/vistas/perfiles-completo
+// @desc    Obtener perfiles con detalles del plan (V_PERFILES_USUARIO)
+// @access  Private (Soporte y Admin)
+router.get('/vistas/perfiles-completo', userAccessAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_PERFILES_USUARIO');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/perfiles-completo:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   GET api/usuarios/vistas/uso-perfiles
+// @desc    Uso de perfiles por usuario vs límite del plan (V_USO_PERFILES)
+// @access  Private (Soporte y Admin)
+router.get('/vistas/uso-perfiles', userAccessAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM V_USO_PERFILES');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en vistas/uso-perfiles:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
+// @route   GET api/usuarios/suscripciones-vencidas
+// @desc    Reporte de suscripciones vencidas con más de 30 días (ejecuta sp_rep_sus_vencidas)
+// @access  Private (Soporte y Admin)
+router.get('/suscripciones-vencidas', userAccessAuth, async (req, res) => {
+  try {
+    const result = await dbConfig.execute('SELECT * FROM SP_REP_SUS_VENCIDAS');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error en suscripciones-vencidas:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  }
+});
+
 module.exports = router;
+
